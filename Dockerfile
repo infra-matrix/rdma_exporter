@@ -1,12 +1,11 @@
-# syntax=docker/dockerfile:1.7
 ARG GO_VERSION=1.26
 ARG ALPINE_VERSION=3.20
 
 FROM golang:${GO_VERSION}-alpine AS builder
-RUN apk add --no-cache git
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download
+RUN GOPROXY=https://goproxy.cn,direct go mod download
 COPY . .
 ARG TARGETOS=linux
 ARG TARGETARCH
@@ -18,7 +17,8 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH:-amd64} go build \
   -o /out/rdma_exporter ./
 
 FROM alpine:${ALPINE_VERSION}
-RUN addgroup -S rdma_exporter \
+RUN sed -i 's/dl-cdn.alpinelinux.org/mirrors.aliyun.com/g' /etc/apk/repositories \
+  && addgroup -S rdma_exporter \
   && adduser -S -G rdma_exporter rdma_exporter \
   && apk add --no-cache ca-certificates
 COPY --from=builder /out/rdma_exporter /usr/local/bin/rdma_exporter
